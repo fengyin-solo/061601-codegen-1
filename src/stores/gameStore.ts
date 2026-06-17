@@ -43,6 +43,7 @@ export interface HistorySnapshot {
   triggeredEvents: string[]
   collectedCards: string[]
   logs: LogEntry[]
+  appointments: Appointment[]
 }
 
 export const useGameStore = defineStore('game', () => {
@@ -107,7 +108,8 @@ export const useGameStore = defineStore('game', () => {
       flags: [...flags.value],
       triggeredEvents: [...triggeredEvents.value],
       collectedCards: [...collectedCards.value],
-      logs: JSON.parse(JSON.stringify(logs.value))
+      logs: JSON.parse(JSON.stringify(logs.value)),
+      appointments: JSON.parse(JSON.stringify(appointments.value))
     })
     if (history.value.length > 100) {
       history.value.shift()
@@ -126,8 +128,12 @@ export const useGameStore = defineStore('game', () => {
     triggeredEvents.value = [...snapshot.triggeredEvents]
     collectedCards.value = [...snapshot.collectedCards]
     logs.value = JSON.parse(JSON.stringify(snapshot.logs))
+    appointments.value = snapshot.appointments
+      ? JSON.parse(JSON.stringify(snapshot.appointments))
+      : []
     history.value = history.value.slice(0, stepIndex)
     addLog('system', `回退到第 ${snapshot.day} 天 ${getTimeLabel(snapshot.timeSlot)}`)
+    checkPendingAppointments()
   }
 
   function getCharacterState(id: string): CharacterState | undefined {
@@ -455,6 +461,8 @@ export const useGameStore = defineStore('game', () => {
 
     resources.value -= apptConfig.cost
 
+    saveHistory()
+
     appointments.value.push({
       id: ++appointmentIdCounter,
       day: targetDay,
@@ -488,6 +496,7 @@ export const useGameStore = defineStore('game', () => {
       addLog('system', `💔 取消了和 ${charConfig.name} 的${apptConfig?.name || '约会'}，ta有些失望...`, appt.characterId)
     }
 
+    saveHistory()
     appointments.value.splice(index, 1)
     return true
   }

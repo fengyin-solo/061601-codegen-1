@@ -81,6 +81,8 @@ export const useSaveStore = defineStore('save', () => {
       gameStore.darkMode = state.darkMode
       if (state.appointments) {
         gameStore.appointments = state.appointments
+      } else {
+        gameStore.appointments = []
       }
       return true
     } catch (e) {
