@@ -1,4 +1,4 @@
-import type { TimeOfDay, MoodLevel, GameConfig, CharacterConfig } from '../types/game'
+import type { TimeOfDay, MoodLevel, GameConfig, CharacterConfig, AppointmentType, AppointmentConfig } from '../types/game'
 
 export function getMoodLevel(mood: number): MoodLevel {
   if (mood >= 80) return 'happy'
@@ -155,4 +155,48 @@ export function calculateGiftAffinity(
   baseChange *= moodMultiplier
 
   return Math.round(baseChange * 10) / 10
+}
+
+export function getAppointmentConfig(type: AppointmentType, appointments: AppointmentConfig[]): AppointmentConfig | undefined {
+  return appointments.find(a => a.id === type)
+}
+
+export function calculateAppointmentBonus(
+  appointmentType: AppointmentType,
+  timeOfDay: TimeOfDay,
+  mood: number,
+  appointments: AppointmentConfig[]
+): { moodBonus: number; affinityBonus: number } {
+  const config = getAppointmentConfig(appointmentType, appointments)
+  if (!config) return { moodBonus: 0, affinityBonus: 0 }
+
+  let moodBonus = config.moodBonus
+  let affinityBonus = config.affinityBonus
+
+  const moodMultiplier = 0.6 + (mood / 200)
+  moodBonus = Math.round(moodBonus * moodMultiplier)
+  affinityBonus = Math.round(affinityBonus * moodMultiplier * 10) / 10
+
+  if (config.preferredTimes.includes(timeOfDay)) {
+    moodBonus = Math.round(moodBonus * 1.3)
+    affinityBonus = Math.round(affinityBonus * 1.3 * 10) / 10
+  } else {
+    moodBonus = Math.round(moodBonus * 0.7)
+    affinityBonus = Math.round(affinityBonus * 0.7 * 10) / 10
+  }
+
+  return { moodBonus, affinityBonus }
+}
+
+export function getWeekDay(day: number, daysPerWeek: number): number {
+  return ((day - 1) % daysPerWeek) + 1
+}
+
+export function getWeekDayLabel(weekDay: number): string {
+  const labels = ['周一', '周二', '周三', '周四', '周五', '周六', '周日']
+  return labels[(weekDay - 1) % 7] || `第${weekDay}天`
+}
+
+export function getWeekNumber(day: number, daysPerWeek: number): number {
+  return Math.ceil(day / daysPerWeek)
 }

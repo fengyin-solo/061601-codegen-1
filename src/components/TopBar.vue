@@ -7,6 +7,7 @@ const emit = defineEmits<{
   (e: 'toggle-cards'): void
   (e: 'toggle-history'): void
   (e: 'toggle-theme'): void
+  (e: 'toggle-week-plan'): void
   (e: 'reset'): void
 }>()
 
@@ -40,6 +41,9 @@ const gameStore = useGameStore()
     </div>
 
     <div class="toolbar">
+      <button class="toolbar-btn" @click="emit('toggle-week-plan')" title="周计划">
+        📅
+      </button>
       <button class="toolbar-btn" @click="emit('toggle-cards')" title="卡牌收藏">
         🎴
       </button>

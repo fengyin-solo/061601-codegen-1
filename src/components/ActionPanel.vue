@@ -5,6 +5,7 @@ import gameConfig from '../config/gameConfig'
 
 const emit = defineEmits<{
   (e: 'open-gift'): void
+  (e: 'open-week-plan'): void
 }>()
 
 const gameStore = useGameStore()
@@ -12,6 +13,10 @@ const gameStore = useGameStore()
 const canPerformAction = computed(() => gameStore.actionsRemaining > 0)
 
 const hasSelectedCharacter = computed(() => gameStore.selectedCharacterId !== null)
+
+const currentAppointment = computed(() => {
+  return gameStore.getAppointmentForSlot(gameStore.day, gameStore.timeSlot)
+})
 
 function doChat() {
   if (!hasSelectedCharacter.value || !canPerformAction.value) return
@@ -21,6 +26,11 @@ function doChat() {
 function doWork() {
   if (!canPerformAction.value) return
   gameStore.performAction('work')
+}
+
+function doAppointment() {
+  if (!currentAppointment.value || !canPerformAction.value) return
+  gameStore.executeAppointment(currentAppointment.value)
 }
 </script>
 
@@ -55,6 +65,17 @@ function doWork() {
       </button>
 
       <button 
+        class="action-btn appointment"
+        :disabled="!currentAppointment || !canPerformAction"
+        @click="doAppointment"
+      >
+        <span class="action-icon">💑</span>
+        <span class="action-name">赴约</span>
+        <span class="action-desc">{{ currentAppointment ? '去赴当前的约会' : '当前时段无约会' }}</span>
+        <span class="action-cost">消耗 {{ currentAppointment ? gameConfig.appointments.find(a => a.id === currentAppointment.type)?.energyCost || 1 : 1 }} 行动力</span>
+      </button>
+
+      <button 
         class="action-btn work"
         :disabled="!canPerformAction"
         @click="doWork"
@@ -63,6 +84,16 @@ function doWork() {
         <span class="action-name">打工</span>
         <span class="action-desc">努力工作赚取代币</span>
         <span class="action-cost">消耗 2 行动力</span>
+      </button>
+
+      <button 
+        class="action-btn week-plan"
+        @click="emit('open-week-plan')"
+      >
+        <span class="action-icon">📅</span>
+        <span class="action-name">周计划</span>
+        <span class="action-desc">安排约会和行程</span>
+        <span class="action-cost">查看日程</span>
       </button>
     </div>
 
@@ -124,8 +155,16 @@ function doWork() {
   background: #fce7f3;
 }
 
+.action-btn.appointment:hover:not(:disabled) {
+  background: #fef3c7;
+}
+
 .action-btn.work:hover:not(:disabled) {
   background: #dcfce7;
+}
+
+.action-btn.week-plan:hover:not(:disabled) {
+  background: #ede9fe;
 }
 
 .action-icon {

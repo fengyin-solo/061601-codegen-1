@@ -58,7 +58,8 @@ export const useSaveStore = defineStore('save', () => {
       collectedCards: gameStore.collectedCards,
       logs: gameStore.logs,
       history: gameStore.history,
-      darkMode: gameStore.darkMode
+      darkMode: gameStore.darkMode,
+      appointments: gameStore.appointments
     }
     return JSON.stringify(state)
   }
@@ -78,6 +79,9 @@ export const useSaveStore = defineStore('save', () => {
       gameStore.logs = state.logs
       gameStore.history = state.history
       gameStore.darkMode = state.darkMode
+      if (state.appointments) {
+        gameStore.appointments = state.appointments
+      }
       return true
     } catch (e) {
       console.error('Failed to deserialize game state:', e)

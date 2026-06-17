@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
-import type { TimeOfDay, ActionType, GameEventConfig, EventChoice } from '../types/game'
+import type { TimeOfDay, ActionType, GameEventConfig, EventChoice, AppointmentType, Appointment } from '../types/game'
 import gameConfig from '../config/gameConfig'
 import {
   clamp,
@@ -11,7 +11,9 @@ import {
   isGiftDisliked,
   getTimeLabel,
   getNextTimeSlot,
-  getMoodLabel
+  getMoodLabel,
+  calculateAppointmentBonus,
+  getAppointmentConfig
 } from '../utils/gameUtils'
 
 export interface CharacterState {
@@ -67,7 +69,9 @@ export const useGameStore = defineStore('game', () => {
   const collectedCards = ref<string[]>([])
   const logs = ref<LogEntry[]>([])
   const history = ref<HistorySnapshot[]>([])
+  const appointments = ref<Appointment[]>([])
   let logIdCounter = 0
+  let appointmentIdCounter = 0
 
   const unlockedCharacters = computed(() =>
     characters.value.filter(c => c.unlocked)
@@ -198,6 +202,7 @@ export const useGameStore = defineStore('game', () => {
     })
 
     addLog('system', `🌅 第 ${day.value} 天开始了`)
+    checkPendingAppointments()
   }
 
   function performAction(actionType: ActionType, targetId?: string, giftId?: string) {
@@ -414,6 +419,145 @@ export const useGameStore = defineStore('game', () => {
     }
   }
 
+  const currentWeekAppointments = computed(() => {
+    const currentWeekStart = Math.floor((day.value - 1) / gameConfig.daysPerWeek) * gameConfig.daysPerWeek + 1
+    const currentWeekEnd = currentWeekStart + gameConfig.daysPerWeek - 1
+    return appointments.value.filter(a => a.day >= currentWeekStart && a.day <= currentWeekEnd)
+  })
+
+  const upcomingAppointments = computed(() => {
+    return appointments.value.filter(a => !a.completed && a.day >= day.value)
+      .sort((a, b) => a.day - b.day || gameConfig.timeSlots.indexOf(a.time) - gameConfig.timeSlots.indexOf(b.time))
+  })
+
+  function getAppointmentForSlot(targetDay: number, targetTime: TimeOfDay): Appointment | undefined {
+    return appointments.value.find(a => a.day === targetDay && a.time === targetTime && !a.completed)
+  }
+
+  function scheduleAppointment(targetDay: number, targetTime: TimeOfDay, type: AppointmentType, characterId: string): boolean {
+    const charState = getCharacterState(characterId)
+    const charConfig = gameConfig.characters.find(c => c.id === characterId)
+    if (!charState || !charConfig || !charState.unlocked) return false
+
+    if (targetDay < day.value) return false
+    if (targetDay === day.value && gameConfig.timeSlots.indexOf(targetTime) < gameConfig.timeSlots.indexOf(timeSlot.value)) return false
+
+    const existing = getAppointmentForSlot(targetDay, targetTime)
+    if (existing) return false
+
+    const apptConfig = getAppointmentConfig(type, gameConfig.appointments)
+    if (!apptConfig) return false
+
+    if (resources.value < apptConfig.cost) {
+      addLog('system', '💰 代币不足，无法预约该行程')
+      return false
+    }
+
+    resources.value -= apptConfig.cost
+
+    appointments.value.push({
+      id: ++appointmentIdCounter,
+      day: targetDay,
+      time: targetTime,
+      type,
+      characterId,
+      completed: false
+    })
+
+    addLog('system', `📅 预约了第 ${targetDay} 天 ${getTimeLabel(targetTime)} 和 ${charConfig.name} 的${apptConfig.name}（花费 ${apptConfig.cost} 代币）`, characterId)
+    return true
+  }
+
+  function cancelAppointment(appointmentId: number): boolean {
+    const index = appointments.value.findIndex(a => a.id === appointmentId)
+    if (index < 0) return false
+
+    const appt = appointments.value[index]
+    if (appt.completed) return false
+
+    const apptConfig = getAppointmentConfig(appt.type, gameConfig.appointments)
+    const charConfig = gameConfig.characters.find(c => c.id === appt.characterId)
+    const charState = getCharacterState(appt.characterId)
+
+    if (apptConfig) {
+      resources.value = Math.min(resources.value + Math.floor(apptConfig.cost * 0.5), 9999)
+    }
+
+    if (charState && charConfig) {
+      updateCharacterMood(appt.characterId, -5)
+      addLog('system', `💔 取消了和 ${charConfig.name} 的${apptConfig?.name || '约会'}，ta有些失望...`, appt.characterId)
+    }
+
+    appointments.value.splice(index, 1)
+    return true
+  }
+
+  function executeAppointment(appointment: Appointment): boolean {
+    if (appointment.completed) return false
+
+    const apptConfig = getAppointmentConfig(appointment.type, gameConfig.appointments)
+    const charState = getCharacterState(appointment.characterId)
+    const charConfig = gameConfig.characters.find(c => c.id === appointment.characterId)
+    if (!apptConfig || !charState || !charConfig) return false
+
+    if (actionsRemaining.value < apptConfig.energyCost) {
+      addLog('system', '⚠️ 行动点数不足，无法赴约')
+      return false
+    }
+
+    saveHistory()
+    actionsRemaining.value -= apptConfig.energyCost
+
+    const { moodBonus, affinityBonus } = calculateAppointmentBonus(
+      appointment.type,
+      timeSlot.value,
+      charState.mood,
+      gameConfig.appointments
+    )
+
+    updateCharacterAffinity(appointment.characterId, affinityBonus)
+    updateCharacterMood(appointment.characterId, moodBonus)
+
+    appointment.completed = true
+
+    const isPreferred = apptConfig.preferredTimes.includes(timeSlot.value)
+    let message = `${apptConfig.icon} 和 ${charConfig.name} 一起${apptConfig.name}`
+    if (isPreferred) {
+      message += `，氛围格外好！（好感 +${affinityBonus}，心情 +${moodBonus}）`
+    } else {
+      message += `，时间似乎不太合适...（好感 +${affinityBonus}，心情 +${moodBonus}）`
+    }
+
+    addLog('action', message, appointment.characterId)
+
+    otherCharactersDisappointment(appointment.characterId)
+
+    advanceTime()
+    return true
+  }
+
+  function otherCharactersDisappointment(excludedCharacterId: string): void {
+    characters.value.forEach(char => {
+      if (char.unlocked && char.id !== excludedCharacterId) {
+        updateCharacterMood(char.id, -2)
+      }
+    })
+  }
+
+  function checkPendingAppointments(): void {
+    const pending = appointments.value.filter(
+      a => !a.completed && a.day === day.value && a.time === timeSlot.value
+    )
+
+    pending.forEach(appt => {
+      const apptConfig = getAppointmentConfig(appt.type, gameConfig.appointments)
+      const charConfig = gameConfig.characters.find(c => c.id === appt.characterId)
+      if (apptConfig && charConfig) {
+        addLog('system', `🔔 提醒：和 ${charConfig.name} 约好了${apptConfig.name}！`, appt.characterId)
+      }
+    })
+  }
+
   function toggleDarkMode() {
     darkMode.value = !darkMode.value
   }
@@ -439,7 +583,9 @@ export const useGameStore = defineStore('game', () => {
     collectedCards.value = []
     logs.value = []
     history.value = []
+    appointments.value = []
     logIdCounter = 0
+    appointmentIdCounter = 0
 
     addLog('system', '🎮 游戏开始！欢迎来到恋爱物语')
     checkAndTriggerEvent()
@@ -467,6 +613,9 @@ export const useGameStore = defineStore('game', () => {
     collectedCards,
     logs,
     history,
+    appointments,
+    currentWeekAppointments,
+    upcomingAppointments,
     currentEvent,
     showEventModal,
     darkMode,
@@ -482,6 +631,11 @@ export const useGameStore = defineStore('game', () => {
     toggleDarkMode,
     resetGame,
     initGame,
-    checkAndTriggerEvent
+    checkAndTriggerEvent,
+    getAppointmentForSlot,
+    scheduleAppointment,
+    cancelAppointment,
+    executeAppointment,
+    checkPendingAppointments
   }
 })

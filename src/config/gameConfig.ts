@@ -299,6 +299,15 @@ export const gameConfig: GameConfig = {
     }
   ],
 
+  appointments: [
+    { id: 'date', name: '约会', icon: '💑', description: '与心爱的人共度美好时光', moodBonus: 15, affinityBonus: 8, cost: 30, energyCost: 1, preferredTimes: ['afternoon', 'evening'] },
+    { id: 'walk', name: '散步', icon: '🚶', description: '一起漫步在公园小道上', moodBonus: 10, affinityBonus: 5, cost: 0, energyCost: 1, preferredTimes: ['morning', 'afternoon'] },
+    { id: 'dinner', name: '晚餐', icon: '🍽️', description: '在餐厅享用一顿浪漫晚餐', moodBonus: 12, affinityBonus: 6, cost: 25, energyCost: 1, preferredTimes: ['evening', 'night'] },
+    { id: 'movie', name: '电影', icon: '🎬', description: '一起看一场精彩的电影', moodBonus: 10, affinityBonus: 5, cost: 20, energyCost: 1, preferredTimes: ['afternoon', 'evening'] },
+    { id: 'study', name: '自习', icon: '📖', description: '在图书馆安静地一起学习', moodBonus: 6, affinityBonus: 4, cost: 0, energyCost: 1, preferredTimes: ['morning', 'afternoon'] },
+    { id: 'sports', name: '运动', icon: '⚽', description: '一起去操场挥洒汗水', moodBonus: 8, affinityBonus: 3, cost: 10, energyCost: 2, preferredTimes: ['morning', 'afternoon'] }
+  ],
+
   actions: [
     { type: 'chat', name: '聊天', icon: '💬', description: '和角色聊聊天，增进感情', energyCost: 1 },
     { type: 'gift', name: '送礼', icon: '🎁', description: '送礼物给角色，效果因人而异', energyCost: 1 },

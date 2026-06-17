@@ -11,6 +11,7 @@ import SaveModal from './components/SaveModal.vue'
 import CardCollection from './components/CardCollection.vue'
 import HistoryPanel from './components/HistoryPanel.vue'
 import GiftModal from './components/GiftModal.vue'
+import WeekPlanModal from './components/WeekPlanModal.vue'
 
 const gameStore = useGameStore()
 const saveStore = useSaveStore()
@@ -19,6 +20,7 @@ const showSaveModal = ref(false)
 const showCards = ref(false)
 const showHistory = ref(false)
 const showGiftModal = ref(false)
+const showWeekPlan = ref(false)
 
 const theme = computed(() => gameStore.darkMode ? 'dark' : 'light')
 
@@ -53,13 +55,14 @@ onMounted(() => {
       @toggle-cards="showCards = true"
       @toggle-history="showHistory = true"
       @toggle-theme="gameStore.toggleDarkMode()"
+      @toggle-week-plan="showWeekPlan = true"
       @reset="gameStore.resetGame()"
     />
     
     <div class="main-content">
       <div class="left-column">
         <CharacterPanel />
-        <ActionPanel @open-gift="showGiftModal = true" />
+        <ActionPanel @open-gift="showGiftModal = true" @open-week-plan="showWeekPlan = true" />
       </div>
       
       <div class="right-column">
@@ -72,6 +75,7 @@ onMounted(() => {
     <CardCollection v-if="showCards" @close="showCards = false" />
     <HistoryPanel v-if="showHistory" @close="showHistory = false" />
     <GiftModal v-if="showGiftModal" @close="showGiftModal = false" />
+    <WeekPlanModal v-if="showWeekPlan" @close="showWeekPlan = false" />
   </div>
 </template>
 

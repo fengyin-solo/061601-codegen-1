@@ -6,6 +6,29 @@ export type ActionType = 'chat' | 'gift' | 'work'
 
 export type Rarity = 'common' | 'rare' | 'epic' | 'legendary'
 
+export type AppointmentType = 'date' | 'walk' | 'dinner' | 'movie' | 'study' | 'sports'
+
+export interface AppointmentConfig {
+  id: AppointmentType
+  name: string
+  icon: string
+  description: string
+  moodBonus: number
+  affinityBonus: number
+  cost: number
+  energyCost: number
+  preferredTimes: TimeOfDay[]
+}
+
+export interface Appointment {
+  id: number
+  day: number
+  time: TimeOfDay
+  type: AppointmentType
+  characterId: string
+  completed: boolean
+}
+
 export interface CharacterConfig {
   id: string
   name: string
@@ -99,6 +122,7 @@ export interface GameConfig {
   gifts: GiftConfig[]
   cards: CardConfig[]
   events: GameEventConfig[]
+  appointments: AppointmentConfig[]
   actions: ActionConfig[]
   workRewards: { min: number; max: number }
 }
